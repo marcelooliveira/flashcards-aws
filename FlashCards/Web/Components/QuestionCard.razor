@@ -13,6 +13,10 @@
     {
       <span class="mdc-typography--body2">🎙️ Ouvindo... diga a letra</span>
     }
+    else if (!string.IsNullOrEmpty(speechError))
+    {
+      <span class="mdc-typography--body2">⚠️ Não foi possível ouvir (@speechError). Desative e ative o modo áudio para tentar novamente.</span>
+    }
   </div>
   <div><span class="mdc-typography--body1">@Question.Text</span></div>
   <div class="full-width">
@@ -93,6 +97,7 @@
 
     bool audioMode;
     bool listening;
+    string speechError = string.Empty;
     Question? narratedQuestion;
     DotNetObjectReference<QuestionCard>? dotNetRef;
 
@@ -150,7 +155,28 @@
         }
 
         dotNetRef ??= DotNetObjectReference.Create(this);
+        speechError = string.Empty;
         listening = await JS.InvokeAsync<bool>("audioQuiz.startListening", dotNetRef, "en-US");
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnSpeechEnded(string error)
+    {
+        listening = false;
+        if (!audioMode || Question.IsLocked)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        if (error is "" or "no-speech" or "aborted")
+        {
+            await StartListening();
+            return;
+        }
+
+        speechError = error;
         StateHasChanged();
     }
 
