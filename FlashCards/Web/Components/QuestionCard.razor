@@ -196,7 +196,7 @@
             return;
         }
 
-        if (error is "aborted")
+        if (error is "aborted" or "network" or "audio-capture")
         {
             await StartListening();
             return;
@@ -291,13 +291,8 @@
         Question.IsLocked = true;
         await OnAnswered.InvokeAsync(Question);
 
-        var feedback = new List<string> { Question.WasCorrect == true ? "Correct" : "Incorrect" };
-        if (!string.IsNullOrWhiteSpace(Question.Explanation))
-        {
-            feedback.Add(Question.Explanation);
-        }
         StateHasChanged();
-        await JS.InvokeAsync<bool>("audioQuiz.speakSequence", feedback, "en-US", 0.9);
+        await Speak(Question.WasCorrect == true ? "Correct" : "Incorrect");
 
         if (audioMode)
         {

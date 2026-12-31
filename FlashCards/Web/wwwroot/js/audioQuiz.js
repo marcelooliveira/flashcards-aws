@@ -1,5 +1,6 @@
 window.audioQuiz = {
     recognition: null,
+    speechGen: 0,
 
     speakSequence: function (texts, lang, rate) {
         return new Promise(function (resolve) {
@@ -8,20 +9,40 @@ window.audioQuiz = {
                 return;
             }
 
+            const generation = ++window.audioQuiz.speechGen;
             window.speechSynthesis.cancel();
             let index = 0;
 
             const speakNext = function () {
+                if (generation !== window.audioQuiz.speechGen) {
+                    resolve(false);
+                    return;
+                }
+
                 if (index >= texts.length) {
                     resolve(true);
                     return;
                 }
 
-                const utterance = new SpeechSynthesisUtterance(texts[index++]);
+                const text = texts[index++];
+                let finished = false;
+                let watchdog = null;
+
+                const next = function () {
+                    if (finished) {
+                        return;
+                    }
+                    finished = true;
+                    clearTimeout(watchdog);
+                    speakNext();
+                };
+
+                const utterance = new SpeechSynthesisUtterance(text);
                 utterance.lang = lang;
                 utterance.rate = rate;
-                utterance.onend = speakNext;
-                utterance.onerror = function () { resolve(false); };
+                utterance.onend = next;
+                utterance.onerror = next;
+                watchdog = setTimeout(next, Math.max(8000, text.length * 150));
                 window.speechSynthesis.speak(utterance);
             };
 
@@ -51,6 +72,7 @@ window.audioQuiz = {
     },
 
     cancelSpeech: function () {
+        window.audioQuiz.speechGen++;
         if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
         }
@@ -71,6 +93,7 @@ window.audioQuiz = {
         recognition.maxAlternatives = 3;
 
         let gotResult = false;
+        let errorCode = '';
 
         recognition.onresult = function (event) {
             gotResult = true;
@@ -79,22 +102,29 @@ window.audioQuiz = {
         };
 
         recognition.onerror = function (event) {
-            if (window.audioQuiz.recognition === recognition) {
-                window.audioQuiz.recognition = null;
-                dotNetRef.invokeMethodAsync('OnSpeechEnded', event.error || '');
-            }
+            errorCode = event.error || '';
         };
 
         recognition.onend = function () {
-            if (!gotResult && window.audioQuiz.recognition === recognition) {
-                window.audioQuiz.recognition = null;
-                dotNetRef.invokeMethodAsync('OnSpeechEnded', '');
+            if (window.audioQuiz.recognition !== recognition) {
+                return;
+            }
+            window.audioQuiz.recognition = null;
+            if (!gotResult) {
+                setTimeout(function () {
+                    dotNetRef.invokeMethodAsync('OnSpeechEnded', errorCode);
+                }, 0);
             }
         };
 
         window.audioQuiz.recognition = recognition;
-        recognition.start();
-        return true;
+        try {
+            recognition.start();
+            return true;
+        } catch (e) {
+            window.audioQuiz.recognition = null;
+            return false;
+        }
     },
 
     stopListening: function () {
