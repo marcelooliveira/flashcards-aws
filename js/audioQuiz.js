@@ -49,9 +49,26 @@ window.audioQuiz = {
         recognition.interimResults = false;
         recognition.maxAlternatives = 3;
 
+        let gotResult = false;
+
         recognition.onresult = function (event) {
+            gotResult = true;
             const transcript = event.results[0][0].transcript;
             dotNetRef.invokeMethodAsync('OnSpeechResult', transcript);
+        };
+
+        recognition.onerror = function (event) {
+            if (window.audioQuiz.recognition === recognition) {
+                window.audioQuiz.recognition = null;
+                dotNetRef.invokeMethodAsync('OnSpeechEnded', event.error || '');
+            }
+        };
+
+        recognition.onend = function () {
+            if (!gotResult && window.audioQuiz.recognition === recognition) {
+                window.audioQuiz.recognition = null;
+                dotNetRef.invokeMethodAsync('OnSpeechEnded', '');
+            }
         };
 
         window.audioQuiz.recognition = recognition;

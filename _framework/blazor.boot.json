@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "Web",
   "resources": {
-    "hash": "sha256-AGtz58A8oJtZ7C072/U9oa1s+DL8GSOrap2IfWdQ8wU=",
+    "hash": "sha256-hPPg8t6wUVbKXqiSBKCrDeYmySkl4wjEQaTZvPmmTFo=",
     "fingerprinting": {
       "MermaidJS.Blazor.98s878pusi.wasm": "MermaidJS.Blazor.wasm",
       "Microsoft.AspNetCore.Components.ox427oa3kh.wasm": "Microsoft.AspNetCore.Components.wasm",
@@ -47,7 +47,7 @@
       "System.Threading.2ie2xxmcel.wasm": "System.Threading.wasm",
       "System.l1ekyr7hdn.wasm": "System.wasm",
       "System.Private.CoreLib.kpcju114dt.wasm": "System.Private.CoreLib.wasm",
-      "Web.d3456an9xn.wasm": "Web.wasm",
+      "Web.5lu8fh8swj.wasm": "Web.wasm",
       "dotnet.js": "dotnet.js",
       "dotnet.native.1t8lwibe0f.js": "dotnet.native.js",
       "dotnet.runtime.33y5wagaqd.js": "dotnet.runtime.js",
@@ -117,7 +117,7 @@
       "System.Text.RegularExpressions.tnnj5aw992.wasm": "sha256-dzQE18zOaJerHe8k4KnzD8d405DMweOH4wuL5sTTOPc=",
       "System.Threading.2ie2xxmcel.wasm": "sha256-FgWJa/l3mXTGDKRiE0k9X5mWWQtuChFACLd/8GEC8RY=",
       "System.l1ekyr7hdn.wasm": "sha256-5x3GPplpN5WBojtNwBjuek2x2TSs+aU9Kqx4NhXREXU=",
-      "Web.d3456an9xn.wasm": "sha256-+YHPczGBU9cKqZPHJC7mWvDC/J6AKgBI6xYatldAJa0="
+      "Web.5lu8fh8swj.wasm": "sha256-2R+vjBHhCZJTQwgX9U1FO+mDXeq2uMi5lHrT/8QRG/Q="
     },
     "libraryInitializers": {
       "_content/Toolbelt.Blazor.GetProperty.Script/Toolbelt.Blazor.GetProperty.Script.lib.module.js": "sha256-rN9ebccf1yzi+bWyyip51JJuAKONWUHDBKWnKUpDWAA="
