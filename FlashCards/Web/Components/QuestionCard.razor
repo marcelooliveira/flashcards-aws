@@ -153,9 +153,8 @@
     async Task NarrateQuestion()
     {
         var texts = new List<string> { Question.Text };
-        texts.AddRange(Question.QuestionOptions
-            .OrderBy(o => o.Index)
-            .Select(o => $"{(char)('A' + o.Index)}. {o.Text}"));
+        texts.AddRange(GetDisplayedOptions()
+            .Select((o, position) => $"{(char)('A' + position)}. {o.Text}"));
         await JS.InvokeAsync<bool>("audioQuiz.speakSequence", texts, "en-US", 0.9);
     }
 
@@ -240,19 +239,23 @@
             return;
         }
 
-        var index = ParseLetter(transcript);
-        if (index is null || !Question.QuestionOptions.Any(o => o.Index == index.Value))
+        var position = ParseLetter(transcript);
+        var displayed = GetDisplayedOptions();
+        if (position is null || position.Value >= displayed.Count)
         {
             await Speak("Please say a letter");
             await StartListening();
             return;
         }
 
-        await SelectByVoice(index.Value);
+        await SelectByVoice(displayed[position.Value].Index);
     }
 
     async Task Speak(string text) =>
         await JS.InvokeAsync<bool>("audioQuiz.speakSequence", new List<string> { text }, "en-US", 0.9);
+
+    List<QuestionOption> GetDisplayedOptions() =>
+        Question.QuestionOptions.OrderBy(o => o.ShuffleGuid).ToList();
 
     static int? ParseLetter(string transcript)
     {
