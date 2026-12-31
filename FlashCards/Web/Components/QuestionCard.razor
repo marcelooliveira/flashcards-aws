@@ -100,6 +100,8 @@
 
     bool audioMode;
     bool listening;
+    int silentTimeouts;
+    const int MaxSilentTimeouts = 7;
     string speechError = string.Empty;
     Question? narratedQuestion;
     DotNetObjectReference<QuestionCard>? dotNetRef;
@@ -125,20 +127,27 @@
 
     async Task ToggleAudioMode()
     {
-        audioMode = !audioMode;
         if (audioMode)
         {
-            narratedQuestion = Question;
-            await NarrateQuestion();
-            await StartListening();
+            await ExitAudioMode();
+            return;
         }
-        else
-        {
-            narratedQuestion = null;
-            listening = false;
-            await JS.InvokeVoidAsync("audioQuiz.stopListening");
-            await JS.InvokeVoidAsync("audioQuiz.cancelSpeech");
-        }
+
+        audioMode = true;
+        silentTimeouts = 0;
+        narratedQuestion = Question;
+        await NarrateQuestion();
+        await StartListening();
+    }
+
+    async Task ExitAudioMode()
+    {
+        audioMode = false;
+        narratedQuestion = null;
+        listening = false;
+        await JS.InvokeVoidAsync("audioQuiz.stopListening");
+        await JS.InvokeVoidAsync("audioQuiz.cancelSpeech");
+        StateHasChanged();
     }
 
     async Task NarrateQuestion()
@@ -175,7 +184,14 @@
 
         if (error is "" or "no-speech")
         {
-            await Speak("say the alternative or say 'repeat' to listen the alternatives, or say 'next' or 'previous' to skip the question");
+            silentTimeouts++;
+            if (silentTimeouts >= MaxSilentTimeouts)
+            {
+                await ExitAudioMode();
+                return;
+            }
+
+            await JS.InvokeVoidAsync("audioQuiz.playBeep");
             await StartListening();
             return;
         }
@@ -194,6 +210,7 @@
     public async Task OnSpeechResult(string transcript)
     {
         listening = false;
+        silentTimeouts = 0;
         if (!audioMode || Question.IsLocked)
         {
             StateHasChanged();
