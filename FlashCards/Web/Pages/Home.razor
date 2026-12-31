@@ -104,11 +104,11 @@ else
             else
             {
                 <p>@SearchResults.Count questão(ões) encontrada(s):</p>
-                <ul>
+                <ul style="list-style: none; padding: 0;">
                     @foreach (var index in SearchResults)
                     {
-                        <li>
-                            <button class="mdc-button" @onclick="@(() => GoToQuestion(index))">
+                        <li style="margin-bottom: 12px;">
+                            <button class="mdc-button mdc-button--outlined" @onclick="@(() => GoToQuestion(index))">
                                 @(index + 1) - @Truncate(Questions[index].Text, 100)
                             </button>
                         </li>
@@ -157,7 +157,6 @@ else
   void GoToQuestion(int index)
   {
       CurrentIndex = index;
-      searchText = string.Empty;
   }
 
   // Prefixes are always derived from examOptions; no separate list must be maintained.
