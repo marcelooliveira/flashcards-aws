@@ -1,6 +1,8 @@
 window.audioQuiz = {
     recognition: null,
     speechGen: 0,
+    currentSpoken: -1,
+    keepAlive: null,
 
     speakSequence: function (texts, lang, rate) {
         return new Promise(function (resolve) {
@@ -20,10 +22,12 @@ window.audioQuiz = {
                 }
 
                 if (index >= texts.length) {
+                    window.audioQuiz.currentSpoken = -1;
                     resolve(true);
                     return;
                 }
 
+                const position = index;
                 const text = texts[index++];
                 let finished = false;
                 let watchdog = null;
@@ -40,6 +44,9 @@ window.audioQuiz = {
                 const utterance = new SpeechSynthesisUtterance(text);
                 utterance.lang = lang;
                 utterance.rate = rate;
+                utterance.onstart = function () {
+                    window.audioQuiz.currentSpoken = position;
+                };
                 utterance.onend = next;
                 utterance.onerror = next;
                 watchdog = setTimeout(next, Math.max(8000, text.length * 150));
@@ -48,6 +55,48 @@ window.audioQuiz = {
 
             speakNext();
         });
+    },
+
+    enableMediaControls: function (dotNetRef, title) {
+        if (!('mediaSession' in navigator)) {
+            return false;
+        }
+
+        if (!window.audioQuiz.keepAlive) {
+            const audio = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=');
+            audio.loop = true;
+            audio.volume = 0.01;
+            window.audioQuiz.keepAlive = audio;
+        }
+        window.audioQuiz.keepAlive.play().catch(function () { });
+
+        navigator.mediaSession.metadata = new MediaMetadata({ title: title || 'Flashcards', artist: 'Audio quiz' });
+        navigator.mediaSession.playbackState = 'playing';
+
+        const select = function () {
+            const position = window.audioQuiz.currentSpoken;
+            if (position >= 0) {
+                dotNetRef.invokeMethodAsync('OnMediaSelect', position);
+            }
+        };
+        navigator.mediaSession.setActionHandler('play', select);
+        navigator.mediaSession.setActionHandler('pause', select);
+        navigator.mediaSession.setActionHandler('nexttrack', function () { dotNetRef.invokeMethodAsync('OnMediaNavigate', 1); });
+        navigator.mediaSession.setActionHandler('previoustrack', function () { dotNetRef.invokeMethodAsync('OnMediaNavigate', -1); });
+        return true;
+    },
+
+    disableMediaControls: function () {
+        if (!('mediaSession' in navigator)) {
+            return;
+        }
+        ['play', 'pause', 'nexttrack', 'previoustrack'].forEach(function (action) {
+            navigator.mediaSession.setActionHandler(action, null);
+        });
+        navigator.mediaSession.playbackState = 'none';
+        if (window.audioQuiz.keepAlive) {
+            window.audioQuiz.keepAlive.pause();
+        }
     },
 
     playBeep: function () {
@@ -88,7 +137,7 @@ window.audioQuiz = {
 
         const recognition = new SpeechRecognitionApi();
         recognition.lang = lang;
-        recognition.continuous = false;
+        recognition.continuous = true;
         recognition.interimResults = false;
         recognition.maxAlternatives = 3;
 
@@ -96,8 +145,11 @@ window.audioQuiz = {
         let errorCode = '';
 
         recognition.onresult = function (event) {
+            if (gotResult) {
+                return;
+            }
             gotResult = true;
-            const transcript = event.results[0][0].transcript;
+            const transcript = event.results[event.results.length - 1][0].transcript;
             dotNetRef.invokeMethodAsync('OnSpeechResult', transcript);
         };
 
