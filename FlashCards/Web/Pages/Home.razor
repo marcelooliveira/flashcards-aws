@@ -103,17 +103,14 @@ else
             }
             else
             {
-                <p>@SearchResults.Count questão(ões) encontrada(s):</p>
-                <ul style="list-style: none; padding: 0;">
-                    @foreach (var index in SearchResults)
-                    {
-                        <li style="margin-bottom: 12px;">
-                            <button class="mdc-button mdc-button--outlined" @onclick="@(() => GoToQuestion(index))">
-                                @(index + 1) - @Truncate(Questions[index].Text, 100)
-                            </button>
-                        </li>
-                    }
-                </ul>
+                <p>@SearchResults.Count questão(ões) encontrada(s)@(SearchResults.Count > MaxSearchResults ? $", exibindo as primeiras {MaxSearchResults}" : string.Empty):</p>
+                @foreach (var index in SearchResults.Take(MaxSearchResults))
+                {
+                    <div class="mdc-card mb" style="padding: 12px; cursor: pointer;" @onclick="@(() => GoToQuestion(index))">
+                        <div class="mdc-typography--subtitle2"><b>Questão @(index + 1)</b></div>
+                        <div class="mdc-typography--body1" style="white-space: normal;">@Questions[index].Text</div>
+                    </div>
+                }
             }
         </div>
     }
@@ -151,8 +148,7 @@ else
           || (q.Tags?.Any(tag => tag.Contains(t, StringComparison.OrdinalIgnoreCase)) ?? false);
   }
 
-  static string Truncate(string text, int max) =>
-      string.IsNullOrEmpty(text) || text.Length <= max ? text : text.Substring(0, max) + "...";
+  const int MaxSearchResults = 10;
 
   void GoToQuestion(int index)
   {
