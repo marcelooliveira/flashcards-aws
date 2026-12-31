@@ -136,8 +136,38 @@
         audioMode = true;
         silentTimeouts = 0;
         narratedQuestion = Question;
+        await JS.InvokeVoidAsync("audioQuiz.enableMediaControls", DotNetObjectReference.Create(this), Question.Text);
         await NarrateQuestion();
         await StartListening();
+    }
+
+    [JSInvokable]
+    public async Task OnMediaSelect(int position)
+    {
+        if (!audioMode || Question.IsLocked)
+        {
+            return;
+        }
+
+        var displayed = GetDisplayedOptions();
+        if (position < 0 || position >= displayed.Count)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("audioQuiz.stopListening");
+        await SelectByVoice(displayed[position].Index);
+    }
+
+    [JSInvokable]
+    public async Task OnMediaNavigate(int delta)
+    {
+        if (!audioMode)
+        {
+            return;
+        }
+
+        await OnNavigate.InvokeAsync(delta);
     }
 
     async Task ExitAudioMode()
@@ -145,6 +175,7 @@
         audioMode = false;
         narratedQuestion = null;
         listening = false;
+        await JS.InvokeVoidAsync("audioQuiz.disableMediaControls");
         await JS.InvokeVoidAsync("audioQuiz.stopListening");
         await JS.InvokeVoidAsync("audioQuiz.cancelSpeech");
         StateHasChanged();
@@ -306,6 +337,7 @@
     public async ValueTask DisposeAsync()
     {
         dotNetRef?.Dispose();
+        await JS.InvokeVoidAsync("audioQuiz.disableMediaControls");
         await JS.InvokeVoidAsync("audioQuiz.stopListening");
     }
 
