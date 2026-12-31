@@ -62,7 +62,7 @@ else if (Questions.Count == 0)
 else
 {
     var question = Questions[CurrentIndex];
-    <QuestionCard Question="question" OnAnswered="OnQuestionAnswered"></QuestionCard>
+    <QuestionCard Question="question" OnAnswered="OnQuestionAnswered" OnNavigate="NavigateByAudio"></QuestionCard>
     <div class="navigation-panel">
         <button class="mdc-button mdc-button--outlined" @onclick="PrevQuestion" disabled="@(!question.IsLocked || CurrentIndex == 0)">
             <span class="mdc-button__label">Previous</span>
@@ -616,6 +616,11 @@ else
         UpdateCounts();
 
       StateHasChanged();
+    }
+
+    void NavigateByAudio(int delta)
+    {
+        CurrentIndex = Math.Clamp(CurrentIndex + delta, 0, Questions.Count - 1);
     }
 
     [Inject] NavigationManager NavigationManager { get; set; } = default!;

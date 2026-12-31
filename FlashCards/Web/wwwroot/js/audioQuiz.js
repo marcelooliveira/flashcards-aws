@@ -80,6 +80,8 @@ window.audioQuiz = {
         const recognition = window.audioQuiz.recognition;
         if (recognition) {
             recognition.onresult = null;
+            recognition.onerror = null;
+            recognition.onend = null;
             recognition.abort();
             window.audioQuiz.recognition = null;
         }

@@ -2,7 +2,7 @@
 @using System.Security.Cryptography
 @using Toolbelt.Blazor.SpeechSynthesis
 @using Microsoft.JSInterop
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IJSRuntime JS
 
 <div class="mdc-card question-card mb" id="question">
@@ -95,6 +95,9 @@
     [Parameter]
     public EventCallback<Question> OnAnswered { get; set; }
 
+    [Parameter]
+    public EventCallback<int> OnNavigate { get; set; }
+
     bool audioMode;
     bool listening;
     string speechError = string.Empty;
@@ -170,7 +173,14 @@
             return;
         }
 
-        if (error is "" or "no-speech" or "aborted")
+        if (error is "" or "no-speech")
+        {
+            await Speak("say the alternative or say 'repeat' to listen the alternatives, or say 'next' or 'previous' to skip the question");
+            await StartListening();
+            return;
+        }
+
+        if (error is "aborted")
         {
             await StartListening();
             return;
@@ -190,16 +200,42 @@
             return;
         }
 
+        var words = transcript.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                              .Select(w => w.Trim('.', ',', '!', '?'))
+                              .ToList();
+
+        if (words.Contains("repeat"))
+        {
+            await NarrateQuestion();
+            await StartListening();
+            return;
+        }
+
+        if (words.Contains("next"))
+        {
+            await OnNavigate.InvokeAsync(1);
+            return;
+        }
+
+        if (words.Contains("previous"))
+        {
+            await OnNavigate.InvokeAsync(-1);
+            return;
+        }
+
         var index = ParseLetter(transcript);
         if (index is null || !Question.QuestionOptions.Any(o => o.Index == index.Value))
         {
-            await JS.InvokeAsync<bool>("audioQuiz.speakSequence", new List<string> { "Please say a letter" }, "en-US", 0.9);
+            await Speak("Please say a letter");
             await StartListening();
             return;
         }
 
         await SelectByVoice(index.Value);
     }
+
+    async Task Speak(string text) =>
+        await JS.InvokeAsync<bool>("audioQuiz.speakSequence", new List<string> { text }, "en-US", 0.9);
 
     static int? ParseLetter(string transcript)
     {
@@ -245,11 +281,17 @@
         }
         StateHasChanged();
         await JS.InvokeAsync<bool>("audioQuiz.speakSequence", feedback, "en-US", 0.9);
+
+        if (audioMode)
+        {
+            await OnNavigate.InvokeAsync(1);
+        }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         dotNetRef?.Dispose();
+        await JS.InvokeVoidAsync("audioQuiz.stopListening");
     }
 
     async Task OnOptionCheckedChanged(QuestionOption qo)
