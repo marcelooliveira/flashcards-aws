@@ -89,6 +89,34 @@ else
             <span class="md-highlight"></span>
         </div>
     </div>
+    <br />
+    <div class="md-navigation-panel">
+        <label for="questionSearch" class="md-label">Buscar questão:</label>
+        <input id="questionSearch" type="search" class="md-select" placeholder="Texto, ID ou tag" @bind="searchText" @bind:event="oninput" />
+    </div>
+    @if (!string.IsNullOrWhiteSpace(searchText))
+    {
+        <div class="mb">
+            @if (SearchResults.Count == 0)
+            {
+                <p>Nenhuma questão encontrada.</p>
+            }
+            else
+            {
+                <p>@SearchResults.Count questão(ões) encontrada(s):</p>
+                <ul>
+                    @foreach (var index in SearchResults)
+                    {
+                        <li>
+                            <button class="mdc-button" @onclick="@(() => GoToQuestion(index))">
+                                @(index + 1) - @Truncate(Questions[index].Text, 100)
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
 
   <script type="text/javascript">
     function scrollToElement(id) {
@@ -105,6 +133,32 @@ else
   int CurrentIndex = 0;
   int CorrectCount = 0;
   int WrongCount = 0;
+  string searchText = string.Empty;
+
+  List<int> SearchResults =>
+      Questions
+          .Select((q, i) => (q, i))
+          .Where(x => MatchesSearch(x.q, searchText))
+          .Select(x => x.i)
+          .ToList();
+
+  static bool MatchesSearch(Question q, string term)
+  {
+      if (string.IsNullOrWhiteSpace(term)) return false;
+      var t = term.Trim();
+      return (q.Text?.Contains(t, StringComparison.OrdinalIgnoreCase) ?? false)
+          || (q.Id?.Contains(t, StringComparison.OrdinalIgnoreCase) ?? false)
+          || (q.Tags?.Any(tag => tag.Contains(t, StringComparison.OrdinalIgnoreCase)) ?? false);
+  }
+
+  static string Truncate(string text, int max) =>
+      string.IsNullOrEmpty(text) || text.Length <= max ? text : text.Substring(0, max) + "...";
+
+  void GoToQuestion(int index)
+  {
+      CurrentIndex = index;
+      searchText = string.Empty;
+  }
 
   // Prefixes are always derived from examOptions; no separate list must be maintained.
   List<string> ExamPrefixes =>
