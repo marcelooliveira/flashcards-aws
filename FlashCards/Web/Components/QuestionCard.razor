@@ -1,10 +1,19 @@
 ﻿@using MermaidJS.Blazor
 @using System.Security.Cryptography
 @using Toolbelt.Blazor.SpeechSynthesis
+@using Microsoft.JSInterop
+@implements IDisposable
 @inject IJSRuntime JS
 
 <div class="mdc-card question-card mb" id="question">
   <div><button @onclick="@(() => SpeakText(Question.Text))" style="font-size: 36px;">📢</button></div>
+  <div>
+    <button class="mdc-button mdc-button--outlined" @onclick="ToggleAudioMode">@(audioMode ? "🔇 Sair do modo áudio" : "🎧 Modo áudio")</button>
+    @if (listening)
+    {
+      <span class="mdc-typography--body2">🎙️ Ouvindo... diga a letra</span>
+    }
+  </div>
   <div><span class="mdc-typography--body1">@Question.Text</span></div>
   <div class="full-width">
     <img src="@Question.Img" />
@@ -81,6 +90,141 @@
 
     [Parameter]
     public EventCallback<Question> OnAnswered { get; set; }
+
+    bool audioMode;
+    bool listening;
+    Question? narratedQuestion;
+    DotNetObjectReference<QuestionCard>? dotNetRef;
+
+    static readonly Dictionary<string, int> LetterSounds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["a"] = 0, ["ay"] = 0, ["eh"] = 0, ["hey"] = 0,
+        ["b"] = 1, ["be"] = 1, ["bee"] = 1, ["bi"] = 1,
+        ["c"] = 2, ["see"] = 2, ["sea"] = 2, ["si"] = 2,
+        ["d"] = 3, ["dee"] = 3, ["di"] = 3,
+        ["e"] = 4, ["ee"] = 4
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (audioMode && !Question.IsLocked && !ReferenceEquals(narratedQuestion, Question))
+        {
+            narratedQuestion = Question;
+            await NarrateQuestion();
+            await StartListening();
+        }
+    }
+
+    async Task ToggleAudioMode()
+    {
+        audioMode = !audioMode;
+        if (audioMode)
+        {
+            narratedQuestion = Question;
+            await NarrateQuestion();
+            await StartListening();
+        }
+        else
+        {
+            narratedQuestion = null;
+            listening = false;
+            await JS.InvokeVoidAsync("audioQuiz.stopListening");
+            await JS.InvokeVoidAsync("audioQuiz.cancelSpeech");
+        }
+    }
+
+    async Task NarrateQuestion()
+    {
+        var texts = new List<string> { Question.Text };
+        texts.AddRange(Question.QuestionOptions
+            .OrderBy(o => o.Index)
+            .Select(o => $"{(char)('A' + o.Index)}. {o.Text}"));
+        await JS.InvokeAsync<bool>("audioQuiz.speakSequence", texts, "en-US", 0.9);
+    }
+
+    async Task StartListening()
+    {
+        if (!audioMode || Question.IsLocked)
+        {
+            return;
+        }
+
+        dotNetRef ??= DotNetObjectReference.Create(this);
+        listening = await JS.InvokeAsync<bool>("audioQuiz.startListening", dotNetRef, "en-US");
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnSpeechResult(string transcript)
+    {
+        listening = false;
+        if (!audioMode || Question.IsLocked)
+        {
+            StateHasChanged();
+            return;
+        }
+
+        var index = ParseLetter(transcript);
+        if (index is null || !Question.QuestionOptions.Any(o => o.Index == index.Value))
+        {
+            await JS.InvokeAsync<bool>("audioQuiz.speakSequence", new List<string> { "Please say a letter" }, "en-US", 0.9);
+            await StartListening();
+            return;
+        }
+
+        await SelectByVoice(index.Value);
+    }
+
+    static int? ParseLetter(string transcript)
+    {
+        int? result = null;
+        foreach (var word in transcript.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (LetterSounds.TryGetValue(word.Trim('.', ',', '!', '?'), out var letter))
+            {
+                result = letter;
+            }
+        }
+        return result;
+    }
+
+    async Task SelectByVoice(int index)
+    {
+        var selected = Question.SelectedOptions ??= new List<int>();
+        if (!selected.Remove(index))
+        {
+            selected.Add(index);
+        }
+
+        foreach (var opt in Question.QuestionOptions)
+        {
+            opt.IsSelected = selected.Contains(opt.Index);
+        }
+
+        if (selected.Count < Question.CorrectOptions.Count)
+        {
+            StateHasChanged();
+            await StartListening();
+            return;
+        }
+
+        Question.WasCorrect = string.Join(',', selected.OrderBy(o => o)) == string.Join(',', Question.CorrectOptions.OrderBy(o => o));
+        Question.IsLocked = true;
+        await OnAnswered.InvokeAsync(Question);
+
+        var feedback = new List<string> { Question.WasCorrect == true ? "Correct" : "Incorrect" };
+        if (!string.IsNullOrWhiteSpace(Question.Explanation))
+        {
+            feedback.Add(Question.Explanation);
+        }
+        StateHasChanged();
+        await JS.InvokeAsync<bool>("audioQuiz.speakSequence", feedback, "en-US", 0.9);
+    }
+
+    public void Dispose()
+    {
+        dotNetRef?.Dispose();
+    }
 
     async Task OnOptionCheckedChanged(QuestionOption qo)
     {
