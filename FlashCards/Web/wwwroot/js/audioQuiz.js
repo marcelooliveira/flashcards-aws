@@ -148,8 +148,20 @@ window.audioQuiz = {
             if (gotResult) {
                 return;
             }
+
+            let transcript = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                if (event.results[i].isFinal) {
+                    transcript += ' ' + event.results[i][0].transcript;
+                }
+            }
+            transcript = transcript.trim();
+            if (!transcript) {
+                return;
+            }
+
             gotResult = true;
-            const transcript = event.results[event.results.length - 1][0].transcript;
+            recognition.stop();
             dotNetRef.invokeMethodAsync('OnSpeechResult', transcript);
         };
 

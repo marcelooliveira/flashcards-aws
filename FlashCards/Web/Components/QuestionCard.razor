@@ -215,13 +215,15 @@
         if (error is "" or "no-speech")
         {
             silentTimeouts++;
+            await JS.InvokeVoidAsync("audioQuiz.playBeep");
+            await Task.Delay(400);
+
             if (silentTimeouts >= MaxSilentTimeouts)
             {
                 await ExitAudioMode();
                 return;
             }
 
-            await JS.InvokeVoidAsync("audioQuiz.playBeep");
             await StartListening();
             return;
         }
